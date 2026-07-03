@@ -5,7 +5,7 @@ import streamlit as st
 from components.date_range_filter import render_date_range_filter
 from components.drilldown import maybe_show_drilldown, note_row_selected
 from components.metrics import render_summary_metrics
-from components.table import build_and_render_grid, extract_selected_rows
+from components.table import build_and_render_grid, extract_double_clicked_run_id
 from data.generator import generate_dataset
 from data.lookups import LOOKUPS
 from state import DEFAULT_DATE_RANGE_DAYS, get_shared_filters, set_date_range, set_selected_pipeline
@@ -81,11 +81,12 @@ def render() -> None:
     render_summary_metrics(filtered_df)
 
     response = build_and_render_grid(filtered_df, key="all_runs_grid")
-    if response is not None:
-        selected_rows = extract_selected_rows(response)
-        if selected_rows:
-            selected_run = selected_rows[0]
-            # Row selection both opens the drill-down and populates
-            # shared_filters.selected_pipeline for the Page 2 link.
-            set_selected_pipeline(selected_run["pipeline_name"])
-            note_row_selected(selected_run["run_id"])
+    double_clicked_run_id = extract_double_clicked_run_id(response, state_key="all_runs_grid")
+    if double_clicked_run_id:
+        double_clicked_row = filtered_df.loc[filtered_df["run_id"] == double_clicked_run_id]
+        if not double_clicked_row.empty:
+            # Double-click both opens the drill-down and populates
+            # shared_filters.selected_pipeline for the Page 2 link. Single
+            # click still just highlights a row -- no state changes there.
+            set_selected_pipeline(double_clicked_row.iloc[0]["pipeline_name"])
+            note_row_selected(double_clicked_run_id)

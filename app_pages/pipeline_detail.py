@@ -1,7 +1,8 @@
 import plotly.express as px
 import streamlit as st
 
-from components.table import build_and_render_grid
+from components.drilldown import maybe_show_drilldown, note_row_selected
+from components.table import build_and_render_grid, extract_double_clicked_run_id
 from data.generator import generate_dataset
 from state import get_shared_filters, set_selected_pipeline
 from utils.filtering import compute_needs_attention
@@ -21,6 +22,11 @@ def render() -> None:
     # All Runs first.
     with st.spinner("Generating demo pipeline run data..."):
         full_df = generate_dataset()
+
+    # Same double-click-to-open drill-down as All Runs, reusing the same
+    # generic helpers (see components/drilldown.py).
+    maybe_show_drilldown(full_df)
+
     shared_filters = get_shared_filters()
 
     st.title("Pipeline Detail")
@@ -67,4 +73,8 @@ def render() -> None:
         st.info("No completed runs yet to chart for this pipeline.")
 
     st.subheader("Run history")
-    build_and_render_grid(pipeline_df, key=f"pipeline_detail_grid_{selected_pipeline}")
+    grid_key = f"pipeline_detail_grid_{selected_pipeline}"
+    response = build_and_render_grid(pipeline_df, key=grid_key)
+    double_clicked_run_id = extract_double_clicked_run_id(response, state_key=grid_key)
+    if double_clicked_run_id:
+        note_row_selected(double_clicked_run_id)

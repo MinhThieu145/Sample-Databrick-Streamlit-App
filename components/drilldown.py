@@ -20,6 +20,11 @@ dismiss-then-reopen turns out to be a real annoyance when this is run
 locally, the fix is to clear show_drilldown at the top of the page's
 render() whenever build_and_render_grid's reported selection no longer
 contains last_selected_run_id.
+
+Visual styling note: the status badge below uses the same
+":color-badge[label]" Markdown directive as the table's status pill. This
+is NOT a link (no href), so it doesn't trigger Streamlit's "links always
+open a new tab" behavior -- that only affects actual Markdown links.
 """
 
 import streamlit as st
@@ -30,6 +35,28 @@ from utils.urls import build_adf_url
 
 SHOW_DRILLDOWN_KEY = "show_drilldown"
 LAST_SELECTED_RUN_ID_KEY = "last_selected_run_id"
+
+BADGE_COLOR = {
+    "Succeeded": "green",
+    "Failed": "red",
+    "InProgress": "orange",
+    "Cancelled": "gray",
+    "Queued": "blue",
+}
+
+STATUS_ICONS = {
+    "Succeeded": "✅",
+    "Failed": "❌",
+    "InProgress": "🔄",
+    "Cancelled": "⏸️",
+    "Queued": "⏳",
+}
+
+
+def _status_badge(status: str) -> str:
+    color = BADGE_COLOR.get(status, "gray")
+    icon = STATUS_ICONS.get(status, "")
+    return f":{color}-badge[{icon} {status}]"
 
 
 def note_row_selected(run_id: str) -> None:
@@ -60,49 +87,53 @@ def _show_run_detail_dialog(run_id, full_df) -> None:
     matches = full_df[full_df["run_id"] == run_id]
     if matches.empty:
         st.warning("This run is no longer available in the demo dataset.")
-        if st.button("Close"):
+        if st.button("Close", icon=":material/close:"):
             _close_dialog()
             st.rerun()
         return
 
     run = matches.iloc[0]
 
-    st.markdown(f"**{run['pipeline_name']}** — {run['status']}")
+    st.markdown(f"### {run['pipeline_name']}")
+    st.markdown(_status_badge(run["status"]))
 
-    col1, col2 = st.columns(2)
-    with col1:
-        st.write(f"**Environment:** {run['environment']}")
-        st.write(f"**Owner team:** {run['owner_team']}")
-        st.write(f"**Trigger type:** {run['trigger_type']}")
-        st.write(f"**Invoked by:** {run['invoked_by']}")
-    with col2:
-        st.write(f"**Run start:** {format_timestamp(run['run_start'])}")
-        st.write(f"**Run end:** {format_timestamp(run['run_end'])}")
-        st.write(f"**Last updated:** {format_timestamp(run['last_updated'])}")
-        st.write(f"**Run group:** `{run['run_group_id']}`")
+    with st.container(border=True):
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown(f":material/dns: **Environment:** {run['environment']}")
+            st.markdown(f":material/group: **Owner team:** {run['owner_team']}")
+            st.markdown(f":material/bolt: **Trigger type:** {run['trigger_type']}")
+            st.markdown(f":material/person: **Invoked by:** {run['invoked_by']}")
+        with col2:
+            st.markdown(f":material/schedule: **Run start:** {format_timestamp(run['run_start'])}")
+            st.markdown(f":material/event_available: **Run end:** {format_timestamp(run['run_end'])}")
+            st.markdown(f":material/update: **Last updated:** {format_timestamp(run['last_updated'])}")
+            st.markdown(f":material/tag: **Run group:** `{run['run_group_id']}`")
 
     if run["status"] == "Failed" and run["error_message"]:
-        st.markdown("**Error**")
-        st.code(run["error_message"], language="text")
+        st.markdown(":red-badge[:material/error: Error]")
+        with st.container(border=True):
+            st.code(run["error_message"], language="text")
 
     reruns = full_df[(full_df["run_group_id"] == run["run_group_id"]) & (full_df["run_id"] != run_id)]
     if not reruns.empty:
         st.markdown("**Other runs in this group**")
-        for _, sibling in reruns.sort_values("run_start").iterrows():
-            st.write(f"- {format_timestamp(sibling['run_start'])} — {sibling['status']}")
+        with st.container(border=True):
+            for _, sibling in reruns.sort_values("run_start").iterrows():
+                st.markdown(f"{format_timestamp(sibling['run_start'])} — {_status_badge(sibling['status'])}")
 
     st.divider()
 
     adf_url = build_adf_url(run_id)
-    st.link_button("Open in ADF Studio (placeholder)", adf_url)
+    st.link_button("Open in ADF Studio (placeholder)", adf_url, icon=":material/open_in_new:")
 
     action_col1, action_col2 = st.columns(2)
     with action_col1:
-        if st.button("View all runs for this pipeline →", type="primary"):
+        if st.button("View all runs for this pipeline", type="primary", icon=":material/arrow_forward:"):
             set_selected_pipeline(run["pipeline_name"])
             _close_dialog()
             st.switch_page(get_page("pipeline_detail"))
     with action_col2:
-        if st.button("Close"):
+        if st.button("Close", icon=":material/close:"):
             _close_dialog()
             st.rerun()
