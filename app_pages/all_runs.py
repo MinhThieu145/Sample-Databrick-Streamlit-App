@@ -17,6 +17,7 @@ FILTER_WIDGET_KEYS = [
     "owner_team_filter",
     "trigger_type_filter",
     "pipeline_search_filter",
+    "date_range_preset",
 ]
 
 
